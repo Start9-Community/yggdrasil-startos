@@ -1,0 +1,29 @@
+#!/bin/sh
+# Runs before Yggdrasil starts. If the firewall cannot be installed, this fails
+# and Yggdrasil never starts: the node is never on the mesh unprotected.
+#   ygg-firewall                 Direct mode
+#   ygg-firewall tor <os-ip>     Tor mode: outbound only to the server's own
+#                                network (Tor's proxy, other services) and the mesh
+set -eu
+# Yggdrasil's interface is IPv6-only, and this container's network is its own.
+sysctl -qw net.ipv6.conf.all.disable_ipv6=0 net.ipv6.conf.default.disable_ipv6=0 2>/dev/null || true
+nft -f /etc/yggdrasil-startos/firewall.nft
+echo "Firewall installed: nothing from the Yggdrasil network gets in until you add a service address."
+
+[ "${1:-}" = tor ] || exit 0
+os_ip=${2:?ygg-firewall tor needs the server IP}
+t="inet yggdrasil_startos"
+{
+  echo "add rule $t egress oifname { \"lo\", \"ygg0\" } accept"
+  echo "add rule $t egress ip daddr $os_ip accept"
+  # Subnets this container is directly attached to: the StartOS bridge.
+  ip -o -4 route show scope link | awk '{print $1}' | while read -r net; do
+    echo "add rule $t egress ip daddr $net accept"
+  done
+  ip -o -6 route show | awk '$1 !~ /^(default|::\/0|200::|300::|fe80::)/ && $0 !~ /dev (lo|ygg0)/ {print $1}' | while read -r net; do
+    echo "add rule $t egress ip6 daddr $net accept"
+  done
+  echo "add rule $t egress ip6 daddr fe80::/10 accept"
+  echo "add rule $t egress reject"
+} | nft -f -
+echo "Tor mode: outbound connections are limited to Tor's proxy at $os_ip, this server's services and the Yggdrasil network."

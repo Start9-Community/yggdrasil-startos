@@ -1,0 +1,39 @@
+# Everything that arrives from the Yggdrasil network (interface ygg0) is
+# dropped unless the "allow" chain accepts it. ygg-exports fills that chain and
+# the "trusted" set, one rule per service address the user added. Nothing from
+# the mesh is ever forwarded on to the StartOS network.
+table inet yggdrasil_startos
+delete table inet yggdrasil_startos
+table inet yggdrasil_startos {
+  set trusted {
+    type ipv6_addr
+    flags interval
+    auto-merge
+  }
+  chain allow {
+  }
+  # Empty in Direct mode. In Tor mode ygg-firewall fills it so that nothing
+  # leaves this container for the internet except through Tor's proxy.
+  chain egress {
+  }
+  chain from_mesh {
+    ct state established,related accept
+    ct state invalid drop
+    meta l4proto ipv6-icmp accept
+    jump allow
+    drop
+  }
+  chain input {
+    type filter hook input priority filter; policy accept;
+    iifname "ygg0" jump from_mesh
+  }
+  chain output {
+    type filter hook output priority filter; policy accept;
+    jump egress
+  }
+  chain forward {
+    type filter hook forward priority filter; policy accept;
+    iifname "ygg0" drop
+    oifname "ygg0" drop
+  }
+}

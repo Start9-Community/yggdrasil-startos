@@ -1,0 +1,29 @@
+#!/bin/sh
+# Applies the service addresses: $1 is JSON
+#   {"trusted": ["200:…", "300:…::/64"],
+#    "exports": [{"address": "300:…::1", "port": 80, "anyone": false}]}
+# In one nftables transaction it replaces the trusted set and the allow rules,
+# then puts each address on the loopback interface (where a forwarder can bind
+# it) and removes service addresses no longer in use.
+set -eu
+spec=$1
+{
+  echo 'flush set inet yggdrasil_startos trusted'
+  echo 'flush chain inet yggdrasil_startos allow'
+  trusted=$(printf '%s' "$spec" | jq -r '.trusted | join(", ")')
+  [ -n "$trusted" ] && echo "add element inet yggdrasil_startos trusted { $trusted }"
+  printf '%s' "$spec" | jq -r '.exports[] |
+    "add rule inet yggdrasil_startos allow ip6 daddr \(.address) tcp dport \(.port)" +
+    (if .anyone then "" else " ip6 saddr @trusted" end) + " accept"'
+} | nft -f -
+
+wanted=$(printf '%s' "$spec" | jq -r '[.exports[].address] | unique | .[]')
+for a in $wanted; do
+  ip -6 addr replace "$a/128" dev lo nodad
+done
+# Service addresses are the only Yggdrasil-subnet (300::/8) addresses on lo.
+ip -6 -o addr show dev lo scope global | awk '{print $4}' | cut -d/ -f1 |
+  grep -E '^3[0-9a-f]{2}:' | while read -r a; do
+    printf '%s\n' "$wanted" | grep -qxF "$a" || ip -6 addr del "$a/128" dev lo
+  done
+echo "Applied $(printf '%s' "$spec" | jq '.exports | length') service address rule(s)."
