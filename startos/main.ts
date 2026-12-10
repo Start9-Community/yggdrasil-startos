@@ -11,7 +11,7 @@ const runConfPath = '/run/yggdrasil.conf'
 
 const mounts = () =>
   sdk.Mounts.of().mountVolume({
-    volumeId: 'main',
+    volume: sdk.volumes.main,
     subpath: null,
     mountpoint: '/data',
     readonly: false,

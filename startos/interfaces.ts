@@ -17,6 +17,7 @@ export const setInterfaces = sdk.setupInterfaces(async ({ effects }) => {
     peerPort,
     {
       protocol: null,
+      transport: ['tcp'],
       preferredExternalPort: peerPort,
       addSsl: null,
       secure: { ssl: true },
