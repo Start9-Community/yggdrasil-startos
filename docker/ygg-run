@@ -1,0 +1,7 @@
+#!/bin/sh
+# Starts Yggdrasil with /data/yggdrasil.conf, its Peers replaced by $1: the
+# peers to dial in the current Network Privacy mode, as a JSON array.
+set -eu
+umask 077
+jq --argjson peers "$1" '.Peers = $peers' /data/yggdrasil.conf >/run/yggdrasil.conf
+exec yggdrasil -useconffile /run/yggdrasil.conf

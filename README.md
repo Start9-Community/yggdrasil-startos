@@ -9,7 +9,9 @@
 > documentation is accurate and fully applicable — see the Documentation section of
 > `instructions.md` for links.
 
-This package runs a Yggdrasil node on StartOS and is also a StartOS **URL plugin**: it adds an **Add Yggdrasil Address** button to the interface page of every service on the server, and forwards each address the user adds to that service through a firewall that admits only what the user chose.
+This package runs a [Yggdrasil](https://github.com/yggdrasil-network/yggdrasil-go) node on StartOS and is also a StartOS **URL plugin**: it adds an **Add Yggdrasil Address** button to the interface page of every service on the server, and forwards each address the user adds to that service through a firewall that admits only what the user chose.
+
+---
 
 ## Table of Contents
 
@@ -24,8 +26,9 @@ This package runs a Yggdrasil node on StartOS and is also a StartOS **URL plugin
 - [Health Checks](#health-checks)
 - [Backups and Restore](#backups-and-restore)
 - [Limitations and Differences](#limitations-and-differences)
-- [Package Signing](#package-signing)
 - [Quick Reference for AI Consumers](#quick-reference-for-ai-consumers)
+
+---
 
 ## Image and Container Runtime
 
@@ -36,7 +39,7 @@ The manifest sets `virtualNetworking`, which gives the service container `/dev/n
 | Subcontainer               | Kind                                    | Runs                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | -------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `firewall`                 | oneshot, first                          | `ygg-firewall`: loads `docker/firewall.nft`, which drops everything arriving on `ygg0` except what the `allow` chain accepts, and never forwards mesh traffic anywhere. In Tor mode (`ygg-firewall tor <os-ip>`) it also fills the `egress` chain: outbound traffic may go only to `lo`, `ygg0`, the server's bridge IP (Tor's proxy), the container's directly attached subnets (other services) and link-local; everything else is rejected |
-| `yggdrasil`                | daemon, after `firewall`                | `yggdrasil -useconffile /run/yggdrasil.conf`: a copy of `/data/yggdrasil.conf` written into the subcontainer at each start, with `Peers` replaced by the peers to dial in the current Network Privacy mode (see below)                                                                                                                                                                                                                        |
+| `yggdrasil`                | daemon, after `firewall`                | `ygg-run '<peers>'`: writes `/run/yggdrasil.conf`, a copy of `/data/yggdrasil.conf` with `Peers` replaced by the peers to dial in the current Network Privacy mode (see below), then runs `yggdrasil -useconffile /run/yggdrasil.conf`                                                                                                                                                                                                        |
 | `service-addresses`        | oneshot, after `yggdrasil`              | `ygg-exports '<json>'`: in one nftables transaction, fills the `trusted` set and the `allow` chain (one rule per service address and port, limited to `@trusted` unless the address is open to anyone); puts each service address on `lo`; removes service addresses no longer in use                                                                                                                                                         |
 | `forward-<address>-<port>` | one daemon per service address and port | `socat` listening on `[address]:port`, connecting to the service's address on the StartOS bridge                                                                                                                                                                                                                                                                                                                                              |
 
@@ -70,9 +73,9 @@ The forward target of an export is never stored: it is resolved live from the se
 
 One optional dependency. The plugin itself works with any installed service, and with StartOS's own dashboard.
 
-| Dependency  | When                                          | Requirement                                                                                     | Used for                                                                                                  |
-| ----------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Tor (`tor`) | only while Network Privacy is **Through Tor** | `>=0.4.9.11:2` (the first release serving SOCKS to other services), running, health check `tor` | its SOCKS5 proxy at `<server bridge IP>:9050` carries every peer connection and the public-peers download |
+| Dependency  | When                                          | Requirement                 | Used for                                                                                                  |
+| ----------- | --------------------------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Tor (`tor`) | only while Network Privacy is **Through Tor** | running, health check `tor` | its SOCKS5 proxy at `<server bridge IP>:9050` carries every peer connection and the public-peers download |
 
 ## Network Access and Interfaces
 
@@ -93,7 +96,7 @@ Yggdrasil drops any packet whose source address does not belong to the sender's 
 
 ## Installation and First-Run Flow
 
-On install the package generates the node's private key, so the node and subnet addresses exist before first start. Nothing is reachable from the mesh until the user adds a service address, and a new address defaults to trusted devices only. With no peers and no listener the node is isolated, so the package raises a task to configure peering (see [Tasks](#tasks)). There are no credentials.
+On install the package generates the node's private key, so the node and subnet addresses exist before first start. Nothing is reachable from the mesh until the user adds a service address, and a new address defaults to trusted devices only. With no peers and no listener the node is isolated, so the package raises tasks to choose Network Privacy and then to add peers (see [Tasks](#tasks)). There are no credentials.
 
 ## Actions
 
@@ -122,7 +125,7 @@ The peering task is held back until the privacy choice is made, so the user is n
 
 ## Health Checks
 
-Two checks report on the node; forwarders have no visible check.
+Two checks report on the node, both with the default grace period; forwarders have no visible check.
 
 - **Yggdrasil Node**: a `getself` request to Yggdrasil's admin API on `127.0.0.1:9001` inside the service container. Failing after start means the daemon exited: check the logs for a config error (a malformed peer address in a hand edit) or a tun error (`/dev/net/tun` missing means `virtualNetworking` was not granted).
 - **Peers**: counts up peers from a `getpeers` request to the same API. "No peers connected" means none of the configured peers is reachable (in Tor mode the message points at the Tor service first): they may be down, blocked by an outbound firewall, or the list may be empty. Run **Add Public Peers** again to add others, and remove dead ones in **Peering**.
@@ -135,16 +138,14 @@ The `main` volume is copied wholesale (`ofVolumes`). It holds the private key, s
 
 ## Limitations and Differences
 
+What works differently from a Yggdrasil node installed directly on a machine.
+
 1. TCP only. Service addresses forward TCP; UDP services do not work over the mesh.
 2. Multicast peer discovery is off: the service's container is on the StartOS bridge, not the LAN, so it would find nothing.
 3. Only the node itself and the services the user adds are on the mesh. Other services on the server cannot originate connections over Yggdrasil.
 4. Forwarding to a service's TLS leg presents the certificate StartOS issued for the service's own names, which never matches a Yggdrasil address.
 5. The forwarders do not pass the client's Yggdrasil address to the service: the service sees the connection coming from this package on the StartOS bridge.
 6. `GroupPassword` and the other advanced upstream options have no action; a hand edit to `yggdrasil.conf` takes effect at the next restart.
-
-## Package Signing
-
-Builds of this package that I publish on the Cryptosquid Registry are signed with my StartOS package signing key (Ed25519). The key, with a signature of it by my Cryptosquid GPG key and instructions to verify it, is at [The-Cryptosquid/The-Cryptosquid](https://github.com/The-Cryptosquid/The-Cryptosquid#startos-package-signing-key).
 
 ---
 
@@ -179,10 +180,8 @@ actions:
   ]
 hidden_actions: ['add-address', 'remove-address', 'set-access']
 tasks:
-  [
-    'network-privacy (important, until first run)',
-    'add-public-peers (important, after network-privacy, while no peers and no listener)',
-  ]
+  - { action: network-privacy, severity: important }
+  - { action: add-public-peers, severity: important }
 health_checks: ['yggdrasil', 'peers']
 plugins: ['url-v0']
 ```
