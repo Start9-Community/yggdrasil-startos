@@ -7,6 +7,8 @@ import { sdk } from './sdk'
 import { storeJson } from './fileModels/store.json'
 import { adminRequest, Peer, runtimePeers, torProxy } from './utils'
 
+const runConfPath = '/run/yggdrasil.conf'
+
 const mounts = () =>
   sdk.Mounts.of().mountVolume({
     volume: sdk.volumes.main,
@@ -28,6 +30,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
   const osIp = await sdk.getOsIp(effects)
   const { dial, skipped } = runtimePeers(conf.Peers, privacy, torProxy(osIp))
   for (const p of skipped) console.warn(`Peer paused in ${privacy} mode: ${p}`)
+  // Peer routing and daemon startup must use the same parsed config snapshot.
+  const runConf = JSON.stringify({ ...conf, Peers: dial }, null, 2)
 
   // The reconciler restarts only what changed. Adding or removing a service
   // address touches the firewall rules and the forwarders, not Yggdrasil.
@@ -61,9 +65,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
           'yggdrasil',
         ),
         exec: {
-          // Runs the user's config with peers routed for the mode.
-          command: ['ygg-run', JSON.stringify(dial)],
-          user: 'root',
+          fn: async (subcontainer) => {
+            await subcontainer.writeFile(runConfPath, runConf, { mode: 0o600 })
+            return {
+              command: ['yggdrasil', '-useconffile', runConfPath],
+              user: 'root',
+            }
+          },
         },
         ready: {
           display: i18n('Yggdrasil Node'),

@@ -17,4 +17,4 @@ FROM alpine:3.23
 RUN apk add --no-cache iproute2 jq nftables socat
 COPY --from=build /src/yggdrasil /src/yggdrasilctl /usr/bin/
 COPY docker/firewall.nft /etc/yggdrasil-startos/firewall.nft
-COPY docker/ygg-firewall docker/ygg-exports docker/ygg-run /usr/local/bin/
+COPY docker/ygg-firewall docker/ygg-exports /usr/local/bin/
