@@ -436,7 +436,7 @@ export async function getViaTor(
     const req = https.get(
       url,
       {
-        agent: false,
+        // Node's `agent: false` bypasses this SOCKS socket.
         createConnection: () => tls.connect({ socket, servername: hostname }),
         timeout: timeoutMs,
       },

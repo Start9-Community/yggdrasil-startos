@@ -19,7 +19,8 @@ export const nodeInfo = sdk.Action.withoutInput(
 
   async () => {
     const conf = await yggdrasilConf.read().once()
-    if (!conf?.PrivateKey) throw new Error('Yggdrasil has no private key yet')
+    if (!conf?.PrivateKey)
+      throw new Error(i18n('Yggdrasil has no private key yet'))
     const key = conf.PrivateKey
     const item = (name: string, value: string, description: string | null) => ({
       type: 'single' as const,

@@ -109,6 +109,8 @@ export default {
     104: 'El nodo no está en marcha',
     105: 'No se pudieron leer los pares',
     106: 'No hay pares conectados. Los pares se conectan a través de Tor: comprueba que el servicio Tor está en marcha, o añade pares que acepten Tor.',
+    107: 'Yggdrasil aún no tiene clave privada',
+    108: 'Yggdrasil aún no tiene configuración',
   },
   de_DE: {
     0: 'Nur vertrauenswürdige Geräte',
@@ -218,6 +220,8 @@ export default {
     104: 'Der Knoten läuft nicht',
     105: 'Peers konnten nicht gelesen werden',
     106: 'Keine Peers verbunden. Peers verbinden sich über Tor: Prüfe, ob der Tor-Dienst läuft, oder füge Peers hinzu, die Tor akzeptieren.',
+    107: 'Yggdrasil hat noch keinen privaten Schlüssel',
+    108: 'Yggdrasil hat noch keine Konfiguration',
   },
   pl_PL: {
     0: 'Tylko zaufane urządzenia',
@@ -327,6 +331,8 @@ export default {
     104: 'Węzeł nie działa',
     105: 'Nie udało się odczytać węzłów',
     106: 'Brak połączonych węzłów. Węzły łączą się przez Tor: sprawdź, czy usługa Tor działa, lub dodaj węzły akceptujące Tor.',
+    107: 'Yggdrasil nie ma jeszcze klucza prywatnego',
+    108: 'Yggdrasil nie ma jeszcze konfiguracji',
   },
   fr_FR: {
     0: 'Appareils de confiance uniquement',
@@ -436,5 +442,7 @@ export default {
     104: 'Le nœud ne fonctionne pas',
     105: 'Impossible de lire les pairs',
     106: 'Aucun pair connecté. Les pairs se connectent via Tor : vérifiez que le service Tor tourne, ou ajoutez des pairs qui acceptent Tor.',
+    107: 'Yggdrasil n’a pas encore de clé privée',
+    108: 'Yggdrasil n’a pas encore de configuration',
   },
 } satisfies Record<string, LangDict>

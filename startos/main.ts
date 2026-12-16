@@ -23,27 +23,20 @@ export const main = sdk.setupMain(async ({ effects }) => {
   // Yggdrasil reads its config only at start, so a change to it (peering)
   // restarts the service.
   const conf = await yggdrasilConf.read().const(effects)
-  if (!conf?.PrivateKey) throw new Error('Yggdrasil has no private key yet')
+  if (!conf?.PrivateKey)
+    throw new Error(i18n('Yggdrasil has no private key yet'))
   const privacy =
     (await storeJson.read((s) => s.privacy).const(effects)) ?? 'direct'
   const osIp = await sdk.getOsIp(effects)
   const { dial, skipped } = runtimePeers(conf.Peers, privacy, torProxy(osIp))
   for (const p of skipped) console.warn(`Peer paused in ${privacy} mode: ${p}`)
-  // The config Yggdrasil runs with: the user's, with peers routed for the mode.
+  // Peer routing and daemon startup must use the same parsed config snapshot.
   const runConf = JSON.stringify({ ...conf, Peers: dial }, null, 2)
 
   // The reconciler restarts only what changed. Adding or removing a service
   // address touches the firewall rules and the forwarders, not Yggdrasil.
   return sdk.Daemons.dynamic(effects, async ({ effects }) => {
     const { exports, trusted } = await liveExports(effects, 'const')
-
-    const nodeSub = sdk.SubContainer.of(
-      effects,
-      { imageId: 'yggdrasil' },
-      mounts(),
-      'yggdrasil',
-    )
-    await nodeSub.writeFile(runConfPath, runConf, { mode: 0o600 })
 
     let daemons: Daemons<typeof manifest, string> = sdk.Daemons.of(effects)
       // Fail closed: if the firewall cannot be installed, Yggdrasil never
@@ -65,10 +58,20 @@ export const main = sdk.setupMain(async ({ effects }) => {
         requires: [],
       })
       .addDaemon('yggdrasil', {
-        subcontainer: nodeSub,
+        subcontainer: sdk.SubContainer.of(
+          effects,
+          { imageId: 'yggdrasil' },
+          mounts(),
+          'yggdrasil',
+        ),
         exec: {
-          command: ['yggdrasil', '-useconffile', runConfPath],
-          user: 'root',
+          fn: async (subcontainer) => {
+            await subcontainer.writeFile(runConfPath, runConf, { mode: 0o600 })
+            return {
+              command: ['yggdrasil', '-useconffile', runConfPath],
+              user: 'root',
+            }
+          },
         },
         ready: {
           display: i18n('Yggdrasil Node'),

@@ -130,7 +130,7 @@ export const addPublicPeers = sdk.Action.withInput(
       peers = [...peers].sort(() => Math.random() - 0.5)
     }
     const conf = await yggdrasilConf.read().once()
-    if (!conf) throw new Error('Yggdrasil has no config yet')
+    if (!conf) throw new Error(i18n('Yggdrasil has no config yet'))
     const current = conf.Peers
     const added = peers
       .filter((p) => !current.includes(p.uri))

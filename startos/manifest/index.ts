@@ -6,7 +6,7 @@ export const manifest = setupManifest({
   id: 'yggdrasil',
   title: 'Yggdrasil',
   license: 'LGPL-3.0-only',
-  packageRepo: 'https://github.com/The-Cryptosquid/yggdrasil-startos',
+  packageRepo: 'https://github.com/Start9-Community/yggdrasil-startos',
   upstreamRepo: 'https://github.com/yggdrasil-network/yggdrasil-go',
   marketingUrl: 'https://yggdrasil-network.github.io/',
   donationUrl: null,
