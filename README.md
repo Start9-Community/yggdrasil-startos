@@ -73,9 +73,9 @@ The forward target of an export is never stored: it is resolved live from the se
 
 One optional dependency. The plugin itself works with any installed service, and with StartOS's own dashboard.
 
-| Dependency  | When                                          | Requirement                 | Used for                                                                                                  |
-| ----------- | --------------------------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Tor (`tor`) | only while Network Privacy is **Through Tor** | running, health check `tor` | its SOCKS5 proxy at `<server bridge IP>:9050` carries every peer connection and the public-peers download |
+| Dependency  | When                                          | Requirement                 | Used for                                       |
+| ----------- | --------------------------------------------- | --------------------------- | ---------------------------------------------- |
+| Tor (`tor`) | only while Network Privacy is **Through Tor** | running, health check `tor` | SOCKS5 proxy for outbound peers and peer lists |
 
 ## Network Access and Interfaces
 
@@ -88,7 +88,7 @@ The package exposes one interface, and only while incoming peering is on.
 Outbound, the node connects to the peers in `Peers`, and **Add Public Peers** fetches the public peer list over HTTPS. How depends on the Network Privacy mode (`store.json` `privacy`):
 
 - **Direct** (default): peers are dialled as written. A `socks://`/`sockstls://` peer pointing at a local proxy (`localhost`, `127.0.0.1`) is left out, since no such proxy exists in the container. Downloads go straight out.
-- **Through Tor**: `tls://host:port` becomes `sockstls://<bridge-ip>:9050/host:port` (with `sni=host` added for a hostname, as Yggdrasil otherwise sends the proxy in SNI), `tcp://` becomes `socks://…`, and a local-proxy `socks`/`sockstls` peer (the onion peers) is pointed at Tor's proxy. Peers that cannot use SOCKS (`quic://`, `ws://`, `wss://`, `unix://`) and peers behind any other proxy are left out, never dialled directly. Hostnames are resolved by Tor. The `egress` chain rejects any other outbound connection, so a peer the rewrite missed fails instead of leaking the server's IP. Downloads go through the same proxy (a SOCKS5 CONNECT in Node, then TLS). Incoming peering is unaffected: a node connecting to the server's own address sees it.
+- **Through Tor**: `tls://host:port` becomes `sockstls://<tor-proxy>/host:port` (with `sni=host` added for a hostname, as Yggdrasil otherwise sends the proxy in SNI), `tcp://` becomes `socks://…`, and a local-proxy `socks`/`sockstls` peer (the onion peers) is pointed at Tor's proxy. Peers that cannot use SOCKS (`quic://`, `ws://`, `wss://`, `unix://`) and peers behind any other proxy are left out, never dialled directly. Hostnames are resolved by Tor. The `egress` chain rejects direct internet connections from the daemon. Downloads go through the same proxy (a SOCKS5 CONNECT in Node, then TLS). Without a resolved Tor bridge binding, outbound peers are paused and the public peer list is unavailable. Incoming peering is unaffected: a node connecting to the server's own address sees it.
 
 Peers left out are logged at start (`Peer paused in <mode> mode`) and listed by **Network Privacy** when it runs. Service addresses live inside the node's own subnet (`300::/8` range), one address per service host: the node's `/64` prefix with the host number as the last 32 bits. Each port of a service answers on its binding's preferred external port (the HTTPS one when forwarding to the TLS leg). These addresses appear on the service's interface page as plugin addresses, `public: true` only when open to anyone.
 

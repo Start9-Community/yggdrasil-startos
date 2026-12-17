@@ -5,7 +5,7 @@ import { i18n } from './i18n'
 import { manifest } from './manifest'
 import { sdk } from './sdk'
 import { storeJson } from './fileModels/store.json'
-import { adminRequest, Peer, runtimePeers, torProxy } from './utils'
+import { adminRequest, Peer, runtimePeers, torSocks } from './utils'
 
 const runConfPath = '/run/yggdrasil.conf'
 
@@ -28,7 +28,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
   const privacy =
     (await storeJson.read((s) => s.privacy).const(effects)) ?? 'direct'
   const osIp = await sdk.getOsIp(effects)
-  const { dial, skipped } = runtimePeers(conf.Peers, privacy, torProxy(osIp))
+  const proxy =
+    privacy === 'tor'
+      ? await sdk.host.getBridgeAddress(effects, torSocks).const()
+      : null
+  const { dial, skipped } = runtimePeers(conf.Peers, privacy, proxy)
   for (const p of skipped) console.warn(`Peer paused in ${privacy} mode: ${p}`)
   // Peer routing and daemon startup must use the same parsed config snapshot.
   const runConf = JSON.stringify({ ...conf, Peers: dial }, null, 2)

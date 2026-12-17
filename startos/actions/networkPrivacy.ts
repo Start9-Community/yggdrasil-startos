@@ -1,15 +1,14 @@
+import type { T } from '@start9labs/start-sdk'
 import { storeJson, writeStore } from '../fileModels/store.json'
 import { yggdrasilConf } from '../fileModels/yggdrasil.conf'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
-import { runtimePeers, torProxy } from '../utils'
+import { runtimePeers, torSocks } from '../utils'
 
 const { InputSpec, Value } = sdk
 
-type Effects = Parameters<typeof sdk.getOsIp>[0]
-
 /** How peer connections and downloads leave the server right now. */
-export async function currentRoute(effects: Effects) {
+export async function currentRoute(effects: T.Effects) {
   const privacy = (await storeJson.read((s) => s.privacy).once()) ?? 'direct'
   if (privacy === 'tor') return i18n('Through Tor')
   try {
@@ -61,7 +60,11 @@ export const networkPrivacy = sdk.Action.withInput(
     const privacy = input.privacy === 'tor' ? 'tor' : 'direct'
     await writeStore(effects, { privacy, privacyChosen: true })
     const peers = (await yggdrasilConf.read((c) => c.Peers).once()) ?? []
-    const { dial, skipped } = runtimePeers(peers, privacy, torProxy('tor'))
+    const proxy =
+      privacy === 'tor'
+        ? await sdk.host.getBridgeAddress(effects, torSocks).once()
+        : null
+    const { dial, skipped } = runtimePeers(peers, privacy, proxy)
     const incoming =
       ((await yggdrasilConf.read((c) => c.Listen).once()) ?? []).length > 0
     const notes =

@@ -1,5 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto'
 import { connect } from 'node:net'
+import { socksHostId, socksPort } from 'tor-startos/startos/utils'
+import type { Privacy } from './fileModels/store.json'
 
 /** Upstream release built into the image (see UPDATING.md). */
 export const yggdrasilVersion = '0.5.15'
@@ -318,9 +320,11 @@ export async function fetchPublicPeers(
 
 // ------------------------------------------------------------------ Tor mode
 
-/** Tor's SOCKS proxy, which the Tor service serves on the server's bridge IP. */
-export const torSocksPort = 9050
-export const torProxy = (osIp: string) => `${osIp}:${torSocksPort}`
+export const torSocks = {
+  packageId: 'tor',
+  hostId: socksHostId,
+  internalPort: socksPort,
+}
 
 const isLocalProxy = (host: string) =>
   /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host)
@@ -330,14 +334,16 @@ const isIpHost = (hostname: string) =>
 /**
  * The peers Yggdrasil actually dials. Through Tor, every peer goes through
  * Tor's SOCKS proxy, and a peer that cannot (QUIC, WebSocket, another proxy)
- * is left out rather than dialled directly. Direct, a peer that needs a local
- * Tor proxy is left out.
+ * is left out rather than dialled directly. Without a resolved Tor binding,
+ * Tor mode dials no outbound peers. Direct, a peer that needs a local Tor
+ * proxy is left out.
  */
 export function runtimePeers(
   peers: string[],
-  privacy: 'direct' | 'tor',
-  proxy: string,
+  privacy: Privacy,
+  proxy: string | null,
 ): { dial: string[]; skipped: string[] } {
+  if (privacy === 'tor' && proxy === null) return { dial: [], skipped: peers }
   const dial: string[] = []
   const skipped: string[] = []
   for (const peer of peers) {
