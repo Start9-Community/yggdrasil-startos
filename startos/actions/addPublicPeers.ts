@@ -1,3 +1,4 @@
+import type { T } from '@start9labs/start-sdk'
 import { storeJson } from '../fileModels/store.json'
 import { yggdrasilConf } from '../fileModels/yggdrasil.conf'
 import { currentRoute } from './networkPrivacy'
@@ -8,7 +9,7 @@ import {
   fetchPublicPeers,
   onionPeers,
   publicPeersSite,
-  torProxy,
+  torSocks,
 } from '../utils'
 
 const { InputSpec, Value } = sdk
@@ -16,10 +17,14 @@ const { InputSpec, Value } = sdk
 const unavailable = 'unavailable'
 const notChosen = 'choose-privacy-first'
 
-/** Tor's proxy while Network Privacy is Through Tor, else direct. */
-async function proxyFor(effects: Parameters<typeof sdk.getOsIp>[0]) {
+/** Null only in Direct mode. */
+async function proxyFor(effects: T.Effects) {
   const privacy = (await storeJson.read((s) => s.privacy).once()) ?? 'direct'
-  return privacy === 'tor' ? torProxy(await sdk.getOsIp(effects)) : null
+  if (privacy !== 'tor') return null
+  const proxy = await sdk.host.getBridgeAddress(effects, torSocks).once()
+  if (proxy === null)
+    throw new Error(i18n('Could not load the public peers list'))
+  return proxy
 }
 
 const inputSpec = InputSpec.of({
