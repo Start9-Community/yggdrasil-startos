@@ -64,7 +64,11 @@ export const networkPrivacy = sdk.Action.withInput(
       privacy === 'tor'
         ? await sdk.host.getBridgeAddress(effects, torSocks).once()
         : null
-    const { dial, skipped } = runtimePeers(conf ?? { Peers: [] }, privacy, proxy)
+    const { dial, skipped } = runtimePeers(
+      conf ?? { Peers: [] },
+      privacy,
+      proxy,
+    )
     const peerCount =
       dial.Peers.length + Object.values(dial.InterfacePeers).flat().length
     const incoming = (conf?.Listen.length ?? 0) > 0
