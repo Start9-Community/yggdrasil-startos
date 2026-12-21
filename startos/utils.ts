@@ -332,6 +332,22 @@ const isLocalProxy = (host: string) =>
 const isIpHost = (hostname: string) =>
   /^[\d.]+$/.test(hostname) || hostname.startsWith('[')
 
+const scopedIpv6Authority =
+  /^([a-z][\da-z+.-]*:\/\/(?:[^/?#@]*@)?\[[\da-f:.]+)%25((?:[^%/?#[\]]|%[0-7][\da-f])+)(?=\])/i
+
+// WHATWG URL rejects IPv6 zone IDs accepted by Yggdrasil.
+function directPeerParseView(peer: string): string {
+  return peer.replace(
+    scopedIpv6Authority,
+    (scoped, prefix: string, zone: string) => {
+      const zoneChars = decodeURIComponent(zone.replace(/%(?:20|25)/g, ''))
+      return /^[-\w.~!$&'()*+,;=:<>"\u0080-\uffff]*$/.test(zoneChars)
+        ? prefix
+        : scoped
+    },
+  )
+}
+
 function peerDialUrl(
   peer: string,
   privacy: Privacy,
@@ -339,7 +355,7 @@ function peerDialUrl(
 ): string | null {
   let u: URL
   try {
-    u = new URL(peer)
+    u = new URL(privacy === 'direct' ? directPeerParseView(peer) : peer)
   } catch {
     return null
   }
@@ -376,6 +392,7 @@ function peerDialUrl(
 /**
  * Outbound peer lists for startup and the saved addresses left out.
  * A malformed pin pauses the whole peer; Yggdrasil treats it as fatal.
+ * Direct mode preserves IPv6 zone IDs on peer addresses.
  * Tor mode omits any peer it cannot dial through the resolved Tor proxy.
  */
 export function runtimePeers(
