@@ -6,6 +6,8 @@ Develop it inside a StartOS packaging workspace created by `start-cli s9pk init-
 which provides the packaging guide and agent context one level up. If you're reading this in a
 bare clone with no workspace, the full guide is at <https://docs.start9.com/packaging>.
 
+## This repo
+
 - Never let anything reach `ygg0` without passing `docker/firewall.nft`: the container's every
   listener is otherwise open to the whole mesh. Keep the `firewall` oneshot a hard requirement
   of the `yggdrasil` daemon, and keep `IfName` pinned to `ygg0`, which the rules match.
